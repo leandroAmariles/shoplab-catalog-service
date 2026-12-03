@@ -21,7 +21,7 @@
         <shoplab-contracts.version>1.5.0</shoplab-contracts.version>
         <archunit.version>1.4.1</archunit.version>
         <spring-cloud-contract.version>5.0.3</spring-cloud-contract.version>
-        <rest-assured.version>6.3.0</rest-assured.version>
+        <rest-assured.version>7.0.0</rest-assured.version>
         <jacoco.version>0.8.16</jacoco.version>
         <jacoco.minimum.coverage>0.80</jacoco.minimum.coverage>
         <checkstyle.version>14.4.0</checkstyle.version>
