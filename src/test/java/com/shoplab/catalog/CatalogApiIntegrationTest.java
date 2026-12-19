@@ -18,7 +18,9 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** The REST API and the MCP server over a real PostgreSQL migrated by Flyway. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties =
+        // Boot turns exporters off in tests; this one is part of what is verified.
+        "management.prometheus.metrics.export.enabled=true")
 class CatalogApiIntegrationTest {
 
     @LocalServerPort
@@ -50,6 +52,19 @@ class CatalogApiIntegrationTest {
                        ('a1', 'relogios_presentes', 200, 4, 5, 6, 99.90, 7),
                        ('b2', 'relogios_presentes', NULL, NULL, NULL, NULL, NULL, 0)
                 """).update();
+    }
+
+    @Test
+    void publishesHttpLatencyBucketsForPrometheus() {
+        client.get().uri("/api/catalog/categories").exchange().expectStatus().isOk();
+
+        String metrics = client.get().uri("/actuator/prometheus").exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+
+        assertThat(metrics).contains("http_server_requests_seconds_bucket", "application=\"catalog-service\"");
     }
 
     @Test
