@@ -33,6 +33,10 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+    # Latency buckets so Prometheus can compute p95 (specs/LAB-65 in shoplab-helpdesk).
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
 
 logging:
   structured:
