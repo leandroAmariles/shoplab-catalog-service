@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/leandroAmariles/shoplab-catalog-service/compare/v0.1.0...v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **observability:** [LAB-65] publish HTTP latency histograms ([#16](https://github.com/leandroAmariles/shoplab-catalog-service/issues/16)) ([815cf0c](https://github.com/leandroAmariles/shoplab-catalog-service/commit/815cf0ce2b6edd0515657a72d6a87ae8da8313b0))
+
 ## 0.1.0 (2026-11-26)
 
 
