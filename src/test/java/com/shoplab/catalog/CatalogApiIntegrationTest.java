@@ -2,7 +2,8 @@ package com.shoplab.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.shoplab.catalog.support.TestDatabase;
+import com.shoplab.catalog.support.ReactivePersistenceIntegrationTestBase;
+import com.shoplab.catalog.support.SqlFixtures;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,46 +13,35 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
 /** The REST API and the MCP server over a real PostgreSQL migrated by Flyway. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties =
         // Boot turns exporters off in tests; this one is part of what is verified.
         "management.prometheus.metrics.export.enabled=true")
-class CatalogApiIntegrationTest {
+class CatalogApiIntegrationTest extends ReactivePersistenceIntegrationTestBase {
 
     @LocalServerPort
     private int port;
 
     @Autowired
-    private JdbcClient jdbc;
+    private SqlFixtures sql;
 
     private WebTestClient client;
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry registry) {
-        var postgres = TestDatabase.instance();
-        registry.add("spring.datasource.url", () -> postgres.getJdbcUrl() + "&currentSchema=catalog");
-        registry.add("spring.datasource.username", postgres::getUsername);
-        registry.add("spring.datasource.password", postgres::getPassword);
-    }
 
     @BeforeEach
     void seed() {
         client = WebTestClient.bindToServer().baseUrl("http://127.0.0.1:" + port).build();
-        jdbc.sql("TRUNCATE products, product_categories, sellers").update();
-        jdbc.sql("INSERT INTO product_categories VALUES ('relogios_presentes', 'watches_gifts'), ('perfumaria', NULL)")
-                .update();
-        jdbc.sql("""
+        sql.update("TRUNCATE products, product_categories, sellers");
+        sql.update("INSERT INTO product_categories VALUES ('relogios_presentes', 'watches_gifts'), "
+                + "('perfumaria', NULL)");
+        sql.update("""
                 INSERT INTO products (product_id, category_name, weight_g, length_cm, height_cm, width_cm,
                                       reference_price, stock)
                 VALUES ('c3', 'perfumaria', 100, 1, 2, 3, 10.00, 4),
                        ('a1', 'relogios_presentes', 200, 4, 5, 6, 99.90, 7),
                        ('b2', 'relogios_presentes', NULL, NULL, NULL, NULL, NULL, 0)
-                """).update();
+                """);
     }
 
     @Test
@@ -180,7 +170,7 @@ class CatalogApiIntegrationTest {
 
     @Test
     void aDatabaseFailureHidesItsCause() {
-        jdbc.sql("ALTER TABLE products RENAME TO products_gone").update();
+        sql.update("ALTER TABLE products RENAME TO products_gone");
         try {
             assertThat(call("searchProducts", Map.of("query", "watches")))
                     .contains("SLHD_CATALOG_00003", "isError=true")
@@ -189,7 +179,7 @@ class CatalogApiIntegrationTest {
                     .expectStatus().isEqualTo(503)
                     .expectBody().jsonPath("$.code").isEqualTo("SLHD_CATALOG_00003");
         } finally {
-            jdbc.sql("ALTER TABLE products_gone RENAME TO products").update();
+            sql.update("ALTER TABLE products_gone RENAME TO products");
         }
     }
 

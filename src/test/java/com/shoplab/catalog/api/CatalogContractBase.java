@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
 
 /** Base class of the producer verification of the catalog HTTP API. */
 public abstract class CatalogContractBase {
@@ -35,12 +36,14 @@ public abstract class CatalogContractBase {
         GetProductStockUseCase stock = mock(GetProductStockUseCase.class);
         GetCategoriesUseCase categories = mock(GetCategoriesUseCase.class);
 
-        when(page.execute(0, 1, null, null, null)).thenReturn(ProductPage.of(List.of(product), 0, 1, 2));
-        when(detail.execute("a1")).thenReturn(product);
-        when(detail.execute("missing")).thenThrow(new BusinessException(ResponseCodeEnum.PRODUCT_NOT_FOUND));
-        when(stock.execute("a1")).thenReturn(new GetProductStockUseCase.StockInfo(
-                "a1", new BigDecimal("99.90"), 7, true, product.updatedAt()));
-        when(categories.execute()).thenReturn(List.of(new ProductCategory("relogios_presentes", "watches_gifts")));
+        when(page.execute(0, 1, null, null, null)).thenReturn(Mono.just(ProductPage.of(List.of(product), 0, 1, 2)));
+        when(detail.execute("a1")).thenReturn(Mono.just(product));
+        when(detail.execute("missing"))
+                .thenReturn(Mono.error(new BusinessException(ResponseCodeEnum.PRODUCT_NOT_FOUND)));
+        when(stock.execute("a1")).thenReturn(Mono.just(new GetProductStockUseCase.StockInfo(
+                "a1", new BigDecimal("99.90"), 7, true, product.updatedAt())));
+        when(categories.execute())
+                .thenReturn(Mono.just(List.of(new ProductCategory("relogios_presentes", "watches_gifts"))));
 
         RestAssuredWebTestClient.webTestClient(WebTestClient
                 .bindToController(new ProductController(page, detail, stock), new CategoryController(categories))

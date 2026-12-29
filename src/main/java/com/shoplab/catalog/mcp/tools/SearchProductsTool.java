@@ -3,6 +3,7 @@ package com.shoplab.catalog.mcp.tools;
 import com.shoplab.catalog.application.GetProductsPageUseCase;
 import com.shoplab.catalog.mcp.format.McpTextFormatter;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
@@ -45,9 +46,9 @@ public class SearchProductsTool {
         );
     }
 
-    public String execute(Map<String, Object> arguments) {
+    public Mono<String> execute(Map<String, Object> arguments) {
         if (!(arguments.get("query") instanceof String query) || query.isBlank()) {
-            throw new IllegalArgumentException("Debe proporcionar el texto de búsqueda en query.");
+            return Mono.error(new IllegalArgumentException("Debe proporcionar el texto de búsqueda en query."));
         }
         String category = arguments.get("category") instanceof String value ? value : null;
         Boolean inStockOnly = arguments.containsKey("in_stock_only")
@@ -57,7 +58,7 @@ public class SearchProductsTool {
                 ? Math.min(20, Math.max(1, number.intValue()))
                 : 5;
 
-        var page = getProductsPageUseCase.execute(0, limit, category, query, inStockOnly);
-        return formatter.formatProductList(page.content());
+        return getProductsPageUseCase.execute(0, limit, category, query, inStockOnly)
+                .map(page -> formatter.formatProductList(page.content()));
     }
 }

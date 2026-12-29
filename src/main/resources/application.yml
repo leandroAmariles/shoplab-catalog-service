@@ -5,12 +5,31 @@ server:
 spring:
   application:
     name: ${SERVICE_NAME:catalog-service}
+  # The catalog is read over R2DBC (ADR-0041); JDBC stays for Flyway (spring.flyway.*) and for
+  # shoplab.persistence.mode=jdbc (spring.datasource.*). No bean may open a reactive connection while the context
+  # starts: it would be opened before the migration.
+  r2dbc:
+    url: ${R2DBC_URL:r2dbc:postgresql://localhost:5432/catalog}
+    username: ${POSTGRES_USER:catalog}
+    password: ${POSTGRES_PASSWORD:catalog}
+    properties:
+      # search_path: the schema of the service, plus public for the types and operators of the extensions.
+      schema: ${SERVICE_SCHEMA:catalog},public
+    pool:
+      initial-size: 2
+      max-size: 10
+      max-idle-time: 10m
+      max-acquire-time: 5s
+      validation-query: SELECT 1
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/catalog}
     username: ${POSTGRES_USER:catalog}
     password: ${POSTGRES_PASSWORD:catalog}
   # One schema per service (ADR-0015), with its own history table.
   flyway:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/catalog}
+    user: ${POSTGRES_USER:catalog}
+    password: ${POSTGRES_PASSWORD:catalog}
     schemas: ${SERVICE_SCHEMA:catalog}
     default-schema: ${SERVICE_SCHEMA:catalog}
     locations: classpath:db/migration/${SERVICE_SCHEMA:catalog}
@@ -29,7 +48,7 @@ management:
         enabled: true
       group:
         readiness:
-          include: readinessState,db
+          include: readinessState,r2dbc
   metrics:
     tags:
       application: ${spring.application.name}
@@ -37,6 +56,17 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+  # Metrics are scraped from /actuator/prometheus, never pushed. Traces are not exported either: that starts only
+  # if MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set, so do not declare that property here.
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+shoplab:
+  persistence:
+    # r2dbc, or jdbc as the way back while both adapters coexist (ADR-0041, LAB-140).
+    mode: ${SHOPLAB_PERSISTENCE_MODE:r2dbc}
 
 logging:
   structured:

@@ -3,6 +3,7 @@ package com.shoplab.catalog.application;
 import com.shoplab.catalog.domain.CategoryRepository;
 import com.shoplab.catalog.domain.ProductCategory;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 
@@ -15,7 +16,7 @@ public class GetCategoriesUseCase {
         this.categoryRepository = categoryRepository;
     }
 
-    public List<ProductCategory> execute() {
-        return categoryRepository.findAll();
+    public Mono<List<ProductCategory>> execute() {
+        return categoryRepository.findAll().collectList();
     }
 }

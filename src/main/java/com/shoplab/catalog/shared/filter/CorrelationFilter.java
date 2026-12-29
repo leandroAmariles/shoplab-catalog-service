@@ -1,6 +1,6 @@
 package com.shoplab.catalog.shared.filter;
 
-import org.slf4j.MDC;
+import io.micrometer.context.integration.Slf4jThreadLocalAccessor;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -9,6 +9,7 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -29,7 +30,10 @@ public class CorrelationFilter implements WebFilter {
         exchange.getResponse().getHeaders().set(CORRELATION_ID_HEADER, finalCorrelationId);
 
         return chain.filter(exchange)
-                .doOnEach(signal -> MDC.put(CORRELATION_ID_MDC_KEY, finalCorrelationId))
-                .contextWrite(context -> context.put(CORRELATION_ID_MDC_KEY, finalCorrelationId));
+                // From the context it reaches the MDC of every thread (ReactorContextConfig). Writing the MDC by
+                // hand would leave the value on a thread that later serves another request.
+                .contextWrite(context -> context
+                        .put(CORRELATION_ID_MDC_KEY, finalCorrelationId)
+                        .put(Slf4jThreadLocalAccessor.KEY, Map.of(CORRELATION_ID_MDC_KEY, finalCorrelationId)));
     }
 }

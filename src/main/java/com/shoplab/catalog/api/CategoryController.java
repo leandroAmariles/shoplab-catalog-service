@@ -7,7 +7,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 
@@ -23,11 +22,8 @@ public class CategoryController {
 
     @GetMapping
     public Mono<ResponseEntity<List<CategoryDto>>> getCategories() {
-        return Mono.fromCallable(() -> {
-            List<CategoryDto> dtos = getCategoriesUseCase.execute().stream()
-                    .map(cat -> new CategoryDto(cat.name(), cat.nameEn()))
-                    .toList();
-            return ResponseEntity.ok(dtos);
-        }).subscribeOn(Schedulers.boundedElastic());
+        return getCategoriesUseCase.execute().map(categories -> ResponseEntity.ok(categories.stream()
+                .map(cat -> new CategoryDto(cat.name(), cat.nameEn()))
+                .toList()));
     }
 }

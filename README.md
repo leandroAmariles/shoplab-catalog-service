@@ -23,6 +23,23 @@ Contrato: `openapi/catalog/v1/catalog-api.yaml` de `shoplab-contracts`.
 Flyway crea las tablas vacías. Los datos se copian desde la base del monolito con
 `bash scripts/migrate-catalog.sh` de `shoplab-helpdesk`.
 
+## Persistencia
+
+El catálogo se lee con R2DBC (ADR-0041, LAB-140). Los adaptadores JDBC se conservan una release como vuelta atrás.
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `SHOPLAB_PERSISTENCE_MODE` | `r2dbc` | `r2dbc` o `jdbc` (`shoplab.persistence.mode`); otro valor impide arrancar |
+| `R2DBC_URL` | `r2dbc:postgresql://localhost:5432/catalog` | Lecturas en modo `r2dbc` y readiness en los dos modos |
+| `POSTGRES_URL` | `jdbc:postgresql://localhost:5432/catalog` | Flyway, y las lecturas en modo `jdbc` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD` | `catalog` | Credenciales de las dos conexiones |
+| `SERVICE_SCHEMA` | `catalog` | Esquema (`search_path` en R2DBC: el esquema y `public`) |
+
+**Vuelta atrás**: `SHOPLAB_PERSISTENCE_MODE=jdbc` y reiniciar. No hay migraciones ni cambios de datos.
+
+Readiness (`/actuator/health/readiness`) depende de `R2DBC_URL` en los dos modos y **no vigila el pool JDBC**: en modo
+`jdbc` solo `/actuator/health` incluye el componente `db`.
+
 ## Construir
 
 ```bash
