@@ -8,11 +8,13 @@ import static org.springframework.web.reactive.function.server.RouterFunctions.r
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import io.micrometer.registry.otlp.OtlpMeterRegistry;
 import com.shoplab.catalog.support.ReactivePersistenceIntegrationTestBase;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter;
 import io.opentelemetry.sdk.trace.SpanProcessor;
 import io.opentelemetry.sdk.trace.data.SpanData;
+import io.opentelemetry.sdk.trace.export.SpanExporter;
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -46,7 +49,10 @@ import java.util.stream.IntStream;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
         "management.tracing.sampling.probability=1.0",
-        "management.prometheus.metrics.export.enabled=true"
+        // Boot turns exporters off in tests. They are turned back on so that what keeps OTLP off is the
+        // configuration of the service.
+        "management.defaults.metrics.export.enabled=true",
+        "management.tracing.export.enabled=true"
 })
 class R2dbcQueryTracingTests extends ReactivePersistenceIntegrationTestBase {
 
@@ -65,6 +71,9 @@ class R2dbcQueryTracingTests extends ReactivePersistenceIntegrationTestBase {
 
     @Autowired
     private DatabaseClient databaseClient;
+
+    @Autowired
+    private ApplicationContext context;
 
     @TestConfiguration
     static class QueryEndpoint {
@@ -175,6 +184,13 @@ class R2dbcQueryTracingTests extends ReactivePersistenceIntegrationTestBase {
 
         assertThat(metrics).contains("r2dbc_pool_acquired", "r2dbc_pool_max_allocated",
                 "http_server_requests_seconds_bucket");
+    }
+
+    @Test
+    void exportsNothingOverOtlp() {
+        assertThat(context.getBeansOfType(OtlpMeterRegistry.class)).isEmpty();
+        assertThat(context.getBeansOfType(SpanExporter.class).values())
+                .noneMatch(exporter -> exporter.getClass().getSimpleName().startsWith("Otlp"));
     }
 
     private static Mono<String> query(DatabaseClient databaseClient) {
