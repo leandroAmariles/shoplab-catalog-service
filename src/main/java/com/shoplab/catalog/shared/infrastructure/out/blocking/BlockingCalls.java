@@ -7,7 +7,7 @@ import reactor.core.scheduler.Schedulers;
 
 /**
  * The one place that moves blocking code (JDBC and the like) off the event loop: it runs on the elastic scheduler
- * and hands the result back as a {@link Mono} or {@link Flux}. Adapters in {@code infrastructure} use it; the domain,
+ * and hands the result back as a {@code Mono} or {@code Flux}. Adapters in {@code infrastructure} use it; the domain,
  * the use cases and the controllers never see a scheduler. See ADR-0011 in shoplab-helpdesk.
  */
 public final class BlockingCalls {
