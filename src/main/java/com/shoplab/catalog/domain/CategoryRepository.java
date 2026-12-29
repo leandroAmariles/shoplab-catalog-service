@@ -1,9 +1,14 @@
 package com.shoplab.catalog.domain;
 
-import java.util.List;
-import java.util.Optional;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/** Read port of the product categories. Nothing runs until the publisher is subscribed. */
 public interface CategoryRepository {
-    List<ProductCategory> findAll();
-    Optional<ProductCategory> findByName(String name);
+
+    /** Every category, ordered by name. */
+    Flux<ProductCategory> findAll();
+
+    /** Empty when there is no such category. */
+    Mono<ProductCategory> findByName(String name);
 }

@@ -8,7 +8,6 @@ import com.shoplab.catalog.domain.Product;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 import java.util.List;
 
@@ -38,8 +37,7 @@ public class ProductController {
             @RequestParam(name = "query", required = false) String query,
             @RequestParam(name = "inStock", required = false) Boolean inStock
     ) {
-        return Mono.fromCallable(() -> {
-            var productPage = getProductsPageUseCase.execute(page, size, category, query, inStock);
+        return getProductsPageUseCase.execute(page, size, category, query, inStock).map(productPage -> {
             List<ProductSummaryDto> dtos = productPage.content().stream()
                     .map(this::toSummaryDto)
                     .toList();
@@ -52,29 +50,23 @@ public class ProductController {
                     productPage.totalPages(),
                     productPage.last()
             ));
-        }).subscribeOn(Schedulers.boundedElastic());
+        });
     }
 
     @GetMapping("/{id}")
     public Mono<ResponseEntity<ProductDetailDto>> getProductById(@PathVariable("id") String id) {
-        return Mono.fromCallable(() -> {
-            Product product = getProductDetailUseCase.execute(id);
-            return ResponseEntity.ok(toDetailDto(product));
-        }).subscribeOn(Schedulers.boundedElastic());
+        return getProductDetailUseCase.execute(id).map(product -> ResponseEntity.ok(toDetailDto(product)));
     }
 
     @GetMapping("/{id}/stock")
     public Mono<ResponseEntity<ProductStockDto>> getProductStock(@PathVariable("id") String id) {
-        return Mono.fromCallable(() -> {
-            var stockInfo = getProductStockUseCase.execute(id);
-            return ResponseEntity.ok(new ProductStockDto(
-                    stockInfo.productId(),
-                    stockInfo.referencePrice(),
-                    stockInfo.stock(),
-                    stockInfo.available(),
-                    stockInfo.updatedAt()
-            ));
-        }).subscribeOn(Schedulers.boundedElastic());
+        return getProductStockUseCase.execute(id).map(stockInfo -> ResponseEntity.ok(new ProductStockDto(
+                stockInfo.productId(),
+                stockInfo.referencePrice(),
+                stockInfo.stock(),
+                stockInfo.available(),
+                stockInfo.updatedAt()
+        )));
     }
 
     private ProductSummaryDto toSummaryDto(Product p) {

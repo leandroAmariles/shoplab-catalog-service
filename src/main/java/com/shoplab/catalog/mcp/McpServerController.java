@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
 
 /**
  * Model Context Protocol server of the catalog (LAB-128). Stateless JSON-RPC 2.0: a request is answered in the body
@@ -53,54 +52,58 @@ public class McpServerController {
 
     @PostMapping(path = {"", "/messages"}, consumes = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<Map<String, Object>>> handleJsonRpc(@RequestBody Map<String, Object> request) {
-        return Mono.fromCallable(() -> process(request)).subscribeOn(Schedulers.boundedElastic());
+        return Mono.defer(() -> process(request));
     }
 
-    private ResponseEntity<Map<String, Object>> process(Map<String, Object> request) {
+    private Mono<ResponseEntity<Map<String, Object>>> process(Map<String, Object> request) {
         Object id = request.get("id");
         if (id == null) {
             // A notification (for example notifications/initialized) has no answer.
-            return ResponseEntity.accepted().build();
+            return Mono.just(ResponseEntity.accepted().build());
         }
         String method = String.valueOf(request.get("method"));
         Map<?, ?> params = request.get("params") instanceof Map<?, ?> map ? map : Map.of();
         return switch (method) {
-            case "initialize" -> result(id, Map.of(
+            case "initialize" -> Mono.just(result(id, Map.of(
                     "protocolVersion", PROTOCOL_VERSION,
                     "capabilities", Map.of("tools", Map.of()),
-                    "serverInfo", Map.of("name", "catalog-service", "version", "1.0.0")));
-            case "ping" -> result(id, Map.of());
-            case "tools/list" -> result(id, Map.of("tools", List.of(
-                    searchProductsTool.getDefinition(), getProductDetailsTool.getDefinition())));
+                    "serverInfo", Map.of("name", "catalog-service", "version", "1.0.0"))));
+            case "ping" -> Mono.just(result(id, Map.of()));
+            case "tools/list" -> Mono.just(result(id, Map.of("tools", List.of(
+                    searchProductsTool.getDefinition(), getProductDetailsTool.getDefinition()))));
             case "tools/call" -> callTool(id, params);
-            default -> error(id, METHOD_NOT_FOUND, "Method not supported: " + method);
+            default -> Mono.just(error(id, METHOD_NOT_FOUND, "Method not supported: " + method));
         };
     }
 
-    private ResponseEntity<Map<String, Object>> callTool(Object id, Map<?, ?> params) {
+    private Mono<ResponseEntity<Map<String, Object>>> callTool(Object id, Map<?, ?> params) {
         if (!(params.get("name") instanceof String toolName)) {
-            return error(id, INVALID_PARAMS, "Missing tool name");
+            return Mono.just(error(id, INVALID_PARAMS, "Missing tool name"));
         }
         Map<String, Object> arguments = new LinkedHashMap<>();
         if (params.get("arguments") instanceof Map<?, ?> map) {
             map.forEach((key, value) -> arguments.put(String.valueOf(key), value));
         }
-        try {
-            return switch (toolName) {
-                case "searchProducts", "search_products" ->
-                        toolResult(id, searchProductsTool.execute(arguments), false);
-                case "getProductDetails", "get_product_details" ->
-                        toolResult(id, getProductDetailsTool.execute(arguments), false);
-                default -> error(id, METHOD_NOT_FOUND, "Tool not found: " + toolName);
-            };
-        } catch (IllegalArgumentException ex) {
-            return toolFailure(id, ResponseCodeEnum.INVALID_PARAMETERS, ex.getMessage());
-        } catch (RuntimeException ex) {
-            // The agent only learns the code: no trace, SQL or credentials leave the service.
-            LOG.error("MCP tool execution failed", ex);
-            return toolFailure(id, ResponseCodeEnum.DATABASE_UNAVAILABLE,
-                    ResponseCodeEnum.DATABASE_UNAVAILABLE.getDescription());
-        }
+        return switch (toolName) {
+            case "searchProducts", "search_products" ->
+                    answer(id, Mono.defer(() -> searchProductsTool.execute(arguments)));
+            case "getProductDetails", "get_product_details" ->
+                    answer(id, Mono.defer(() -> getProductDetailsTool.execute(arguments)));
+            default -> Mono.just(error(id, METHOD_NOT_FOUND, "Tool not found: " + toolName));
+        };
+    }
+
+    private Mono<ResponseEntity<Map<String, Object>>> answer(Object id, Mono<String> execution) {
+        return execution
+                .map(text -> toolResult(id, text, false))
+                .onErrorResume(IllegalArgumentException.class, ex ->
+                        Mono.just(toolFailure(id, ResponseCodeEnum.INVALID_PARAMETERS, ex.getMessage())))
+                .onErrorResume(RuntimeException.class, ex -> {
+                    // The agent only learns the code: no trace, SQL or credentials leave the service.
+                    LOG.error("MCP tool execution failed", ex);
+                    return Mono.just(toolFailure(id, ResponseCodeEnum.DATABASE_UNAVAILABLE,
+                            ResponseCodeEnum.DATABASE_UNAVAILABLE.getDescription()));
+                });
     }
 
     private static ResponseEntity<Map<String, Object>> toolFailure(Object id, ResponseCodeEnum code, String detail) {

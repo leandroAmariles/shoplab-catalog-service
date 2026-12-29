@@ -1,10 +1,10 @@
 package com.shoplab.catalog.mcp.tools;
 
 import com.shoplab.catalog.application.GetProductDetailUseCase;
-import com.shoplab.catalog.domain.Product;
 import com.shoplab.catalog.mcp.format.McpTextFormatter;
 import com.shoplab.catalog.shared.exception.BusinessException;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
@@ -37,17 +37,15 @@ public class GetProductDetailsTool {
         );
     }
 
-    public String execute(Map<String, Object> arguments) {
+    public Mono<String> execute(Map<String, Object> arguments) {
         if (!(arguments.get("product_id") instanceof String productId) || productId.isBlank()) {
-            throw new IllegalArgumentException("Debe proporcionar un product_id válido.");
+            return Mono.error(new IllegalArgumentException("Debe proporcionar un product_id válido."));
         }
 
-        try {
-            Product product = getProductDetailUseCase.execute(productId);
-            return formatter.formatProductDetail(product);
-        } catch (BusinessException ex) {
-            // An unknown id is an answer for the agent, not a failure of the tool.
-            return "No se encontró ningún producto con el identificador '" + productId + "' en el catálogo.";
-        }
+        return Mono.defer(() -> getProductDetailUseCase.execute(productId))
+                .map(formatter::formatProductDetail)
+                // An unknown id is an answer for the agent, not a failure of the tool.
+                .onErrorResume(BusinessException.class, ex -> Mono.just(
+                        "No se encontró ningún producto con el identificador '" + productId + "' en el catálogo."));
     }
 }

@@ -1,10 +1,16 @@
 package com.shoplab.catalog.domain;
 
-import java.util.List;
-import java.util.Optional;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/** Read port of the products. Nothing runs until the publisher is subscribed. */
 public interface ProductRepository {
-    List<Product> findProducts(long offset, int limit, String category, String query, Boolean inStock);
-    long countProducts(String category, String query, Boolean inStock);
-    Optional<Product> findById(String productId);
+
+    /** At most {@code limit} products ordered by id, honouring the demand of the subscriber. */
+    Flux<Product> findProducts(long offset, int limit, String category, String query, Boolean inStock);
+
+    Mono<Long> countProducts(String category, String query, Boolean inStock);
+
+    /** Empty when there is no such product. */
+    Mono<Product> findById(String productId);
 }
