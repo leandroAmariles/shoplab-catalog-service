@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/leandroAmariles/shoplab-catalog-service/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Features
+
+* **persistence:** [LAB-140] read the catalog with R2DBC ([#21](https://github.com/leandroAmariles/shoplab-catalog-service/issues/21)) ([04ecf0d](https://github.com/leandroAmariles/shoplab-catalog-service/commit/04ecf0dd5d79a8b20d5657b7d14ff501473c0279))
+
 ## [0.2.0](https://github.com/leandroAmariles/shoplab-catalog-service/compare/v0.1.0...v0.2.0) (2026-12-19)
 
 
